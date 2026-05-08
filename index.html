@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COSMIC SYNESTHESIA — Audiovisual Experience</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --cyan: #00fff7;
+    --magenta: #ff00cc;
+    --violet: #9900ff;
+    --electric: #0066ff;
+    --gold: #ffaa00;
+    --bg: #000005;
+    --panel-bg: rgba(0,0,20,0.85);
+    --font: 'Courier New', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--cyan);
+    font-family: var(--font);
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    user-select: none;
+  }
+
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* DROP ZONE */
+  #drop-zone {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(0,0,40,0.97) 0%, rgba(0,0,5,0.99) 100%);
+    transition: opacity 0.8s ease;
+  }
+
+  #drop-zone.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .logo {
+    font-size: clamp(2rem, 6vw, 5rem);
+    font-weight: 900;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, var(--cyan), var(--magenta), var(--violet));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: pulse-logo 3s ease-in-out infinite;
+    text-align: center;
+    margin-bottom: 0.5em;
+  }
+
+  @keyframes pulse-logo {
+    0%, 100% { filter: drop-shadow(0 0 20px var(--cyan)); }
+    50% { filter: drop-shadow(0 0 60px var(--magenta)); }
+  }
+
+  .subtitle {
+    font-size: clamp(0.6rem, 1.5vw, 1rem);
+    letter-spacing: 0.5em;
+    color: rgba(0,255,247,0.5);
+    margin-bottom: 4rem;
+    text-transform: uppercase;
+  }
+
+  .drop-area {
+    border: 2px solid rgba(0,255,247,0.3);
+    border-radius: 16px;
+    padding: 3rem 5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(0,255,247,0.03);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .drop-area::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    background: linear-gradient(135deg, var(--cyan), var(--magenta), var(--violet), var(--cyan));
+    border-radius: 18px;
+    z-index: -1;
+    animation: border-spin 4s linear infinite;
+    opacity: 0.5;
+  }
+
+  @keyframes border-spin {
+    0% { filter: hue-rotate(0deg); }
+    100% { filter: hue-rotate(360deg); }
+  }
+
+  .drop-area:hover, .drop-area.dragover {
+    background: rgba(0,255,247,0.08);
+    transform: scale(1.02);
+  }
+
+  .drop-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .drop-text {
+    font-size: 1.1rem;
+    letter-spacing: 0.15em;
+    color: var(--cyan);
+    margin-bottom: 0.5rem;
+  }
+
+  .drop-subtext {
+    font-size: 0.75rem;
+    color: rgba(0,255,247,0.4);
+    letter-spacing: 0.1em;
+  }
+
+  .divider {
+    margin: 2rem 0;
+    color: rgba(0,255,247,0.3);
+    letter-spacing: 0.5em;
+    font-size: 0.8rem;
+  }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--magenta);
+    color: var(--magenta);
+    padding: 0.75rem 2.5rem;
+    font-family: var(--font);
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+    border-radius: 4px;
+    margin: 0.3rem;
+  }
+
+  .btn:hover {
+    background: rgba(255,0,204,0.15);
+    box-shadow: 0 0 20px rgba(255,0,204,0.4);
+    transform: translateY(-2px);
+  }
+
+  .btn.demo {
+    border-color: var(--violet);
+    color: var(--violet);
+  }
+
+  .btn.demo:hover {
+    background: rgba(153,0,255,0.15);
+    box-shadow: 0 0 20px rgba(153,0,255,0.4);
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 1rem 1.5rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+
+  #hud.visible { opacity: 1; }
+
+  .hud-title {
+    font-size: 0.7rem;
+    letter-spacing: 0.4em;
+    color: rgba(0,255,247,0.5);
+    text-transform: uppercase;
+  }
+
+  .hud-stats {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: rgba(0,255,247,0.35);
+    text-align: right;
+    line-height: 1.8;
+  }
+
+  /* CONTROLS PANEL */
+  #controls {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    background: var(--panel-bg);
+    border: 1px solid rgba(0,255,247,0.2);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    backdrop-filter: blur(20px);
+    opacity: 0;
+    transition: opacity 0.5s ease, transform 0.3s ease;
+    pointer-events: none;
+    max-width: 95vw;
+  }
+
+  #controls.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  #controls:hover { opacity: 1; }
+
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .ctrl-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.25em;
+    color: rgba(0,255,247,0.5);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 80px;
+    height: 2px;
+    background: rgba(0,255,247,0.2);
+    outline: none;
+    border-radius: 2px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--cyan);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--cyan);
+  }
+
+  .ctrl-value {
+    font-size: 0.6rem;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+  }
+
+  .palette-btn {
+    background: transparent;
+    border: 1px solid rgba(0,255,247,0.3);
+    color: rgba(0,255,247,0.7);
+    padding: 0.3rem 0.8rem;
+    font-family: var(--font);
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+  }
+
+  .palette-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 10px rgba(0,255,247,0.3);
+  }
+
+  .ctrl-divider {
+    width: 1px;
+    height: 40px;
+    background: rgba(0,255,247,0.15);
+  }
+
+  .icon-btn {
+    background: transparent;
+    border: 1px solid rgba(255,0,204,0.3);
+    color: var(--magenta);
+    padding: 0.3rem 0.7rem;
+    font-size: 0.7rem;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.3s ease;
+    font-family: var(--font);
+  }
+
+  .icon-btn:hover {
+    background: rgba(255,0,204,0.1);
+    box-shadow: 0 0 10px rgba(255,0,204,0.3);
+  }
+
+  /* TRACK INFO */
+  #track-info {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 40;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+
+  #track-info.show { opacity: 1; }
+  #track-info.fade { opacity: 0; }
+
+  .track-name {
+    font-size: clamp(1.5rem, 4vw, 3rem);
+    letter-spacing: 0.2em;
+    background: linear-gradient(135deg, var(--cyan), var(--magenta));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-transform: uppercase;
+  }
+
+  /* LOADING */
+  #loading {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1rem;
+    transition: opacity 0.5s ease;
+  }
+
+  #loading.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .loading-text {
+    font-size: 0.8rem;
+    letter-spacing: 0.4em;
+    color: var(--cyan);
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+
+  .loading-bar {
+    width: 200px;
+    height: 1px;
+    background: rgba(0,255,247,0.15);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .loading-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: loading-sweep 1.2s ease-in-out infinite;
+  }
+
+  @keyframes loading-sweep {
+    0% { left: -100%; }
+    100% { left: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="loading-text">INITIALIZING COSMIC ENGINE</div>
+  <div class="loading-bar"></div>
+</div>
+
+<div id="drop-zone">
+  <div class="logo">SYNESTHESIA</div>
+  <div class="subtitle">Cosmic Audiovisual Experience</div>
+
+  <div class="drop-area" id="drop-area">
+    <div class="drop-icon">◈</div>
+    <div class="drop-text">Drop Audio File Here</div>
+    <div class="drop-subtext">MP3 · WAV · OGG · FLAC</div>
+    <div class="divider">— or —</div>
+    <button class="btn" id="mic-btn">⬤ USE MICROPHONE</button>
+    <br>
+    <button class="btn demo" id="demo-btn">◈ DEMO MODE</button>
+  </div>
+
+  <input type="file" id="file-input" accept="audio/*" style="display:none">
+</div>
+
+<div id="canvas-container">
+  <canvas id="gl-canvas"></canvas>
+</div>
+
+<div id="hud">
+  <div class="hud-title">◈ SYNESTHESIA</div>
+  <div class="hud-stats" id="hud-stats">
+    FPS: --<br>
+    BASS: --<br>
+    MID: --<br>
+    HI: --
+  </div>
+</div>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <div class="ctrl-label">Sensitivity</div>
+    <input type="range" id="ctrl-sensitivity" min="0.5" max="5" step="0.1" value="1.5">
+    <div class="ctrl-value" id="val-sensitivity">1.5</div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Bloom</div>
+    <input type="range" id="ctrl-bloom" min="0" max="3" step="0.1" value="1.2">
+    <div class="ctrl-value" id="val-bloom">1.2</div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Speed</div>
+    <input type="range" id="ctrl-speed" min="0.1" max="3" step="0.1" value="1">
+    <div class="ctrl-value" id="val-speed">1.0</div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Particles</div>
+    <input type="range" id="ctrl-particles" min="1000" max="50000" step="1000" value="20000">
+    <div class="ctrl-value" id="val-particles">20K</div>
+  </div>
+  <div class="ctrl-divider"></div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Palette</div>
+    <button class="palette-btn" id="palette-btn">COSMIC</button>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Actions</div>
+    <div style="display:flex;gap:0.4rem">
+      <button class="icon-btn" id="fs-btn" title="Fullscreen">⛶</button>
+      <button class="icon-btn" id="reset-btn" title="Reset">↺</button>
+    </div>
+  </div>
+</div>
+
+<div id="track-info">
+  <div class="track-name" id="track-name"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+// ═══════════════════════════════════════════════════════
+//  COSMIC SYNESTHESIA — Complete Audiovisual Visualizer
+//  Three.js ES Modules from CDN + Web Audio API
+// ═══════════════════════════════════════════════════════
+
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass }     from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass }     from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass }     from 'three/addons/postprocessing/OutputPass.js';
+
+// ── GLOBAL STATE ──────────────────────────────────────
+const state = {
+  sensitivity: 1.5,
+  bloom: 1.2,
+  speed: 1.0,
+  particleCount: 20000,
+  palette: 0,
+  isDemo: false,
+  time: 0,
+  bass: 0, mid: 0, high: 0, allFreq: 0,
+  bassSmooth: 0, midSmooth: 0, highSmooth: 0,
+  fps: 60,
+  frames: 0,
+  lastFpsTime: performance.now(),
+};
+
+const PALETTES = [
+  { name: 'COSMIC',   a: [0.0, 1.0, 1.0], b: [1.0, 0.0, 0.8], c: [0.4, 0.0, 1.0] },
+  { name: 'LAVA',     a: [1.0, 0.2, 0.0], b: [1.0, 0.6, 0.0], c: [0.8, 0.0, 0.3] },
+  { name: 'AURORA',   a: [0.0, 1.0, 0.5], b: [0.0, 0.5, 1.0], c: [0.5, 0.0, 1.0] },
+  { name: 'NEON',     a: [1.0, 0.0, 0.8], b: [0.0, 1.0, 0.4], c: [1.0, 1.0, 0.0] },
+  { name: 'ICE',      a: [0.5, 0.9, 1.0], b: [0.8, 0.5, 1.0], c: [0.2, 0.8, 1.0] },
+  { name: 'BLOOD',    a: [1.0, 0.0, 0.1], b: [0.5, 0.0, 0.8], c: [1.0, 0.3, 0.0] },
+];
+
+// ── AUDIO ENGINE ──────────────────────────────────────
+let audioCtx, analyserNode, sourceNode, gainNode;
+const FFT_SIZE = 2048;
+let freqData = new Uint8Array(FFT_SIZE / 2);
+
+async function initMicrophone() {
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyserNode = audioCtx.createAnalyser();
+    analyserNode.fftSize = FFT_SIZE;
+    analyserNode.smoothingTimeConstant = 0.8;
+    freqData = new Uint8Array(analyserNode.frequencyBinCount);
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    sourceNode = audioCtx.createMediaStreamSource(stream);
+    sourceNode.connect(analyserNode);
+    return true;
+  } catch(e) {
+    alert('Microphone access denied: ' + e.message);
+    return false;
+  }
+}
+
+function loadAudioFile(file) {
+  return new Promise((resolve, reject) => {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyserNode = audioCtx.createAnalyser();
+    analyserNode.fftSize = FFT_SIZE;
+    analyserNode.smoothingTimeConstant = 0.82;
+    freqData = new Uint8Array(analyserNode.frequencyBinCount);
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = 1.0;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const audioBuffer = await audioCtx.decodeAudioData(e.target.result);
+        sourceNode = audioCtx.createBufferSource();
+        sourceNode.buffer = audioBuffer;
+        sourceNode.loop = true;
+        sourceNode.connect(gainNode);
+        gainNode.connect(analyserNode);
+        analyserNode.connect(audioCtx.destination);
+        sourceNode.start();
+        resolve(file.name.replace(/\.[^.]+$/, ''));
+      } catch(err) {
+        reject(err);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function analyzeAudio() {
+  if (!analyserNode) {
+    // Demo mode: generate synthetic audio data
+    const t = state.time;
+    const demoBase = (Math.sin(t * 0.5) * 0.5 + 0.5) * 0.7;
+    const kick = Math.max(0, Math.sin(t * 2.0)) ** 8 * 0.9;
+    const sub = (Math.sin(t * 1.0) * 0.5 + 0.5) * 0.4;
+    state.bass = demoBase * 0.4 + kick * 0.6 + sub * 0.2;
+    state.mid  = (Math.sin(t * 3.7 + 1) * 0.5 + 0.5) * (0.3 + demoBase * 0.4);
+    state.high = (Math.sin(t * 7.3 + 2) * 0.5 + 0.5) * (0.2 + demoBase * 0.3) + Math.random() * 0.05;
+    state.allFreq = (state.bass + state.mid + state.high) / 3;
+  } else {
+    analyserNode.getByteFrequencyData(freqData);
+    const len = freqData.length;
+    const bassEnd   = Math.floor(len * 0.04);  // 0–4%
+    const midEnd    = Math.floor(len * 0.25);  // 4–25%
+    const highEnd   = Math.floor(len * 0.7);   // 25–70%
+
+    let bassSum = 0, midSum = 0, highSum = 0;
+    for (let i = 0; i < bassEnd; i++) bassSum += freqData[i];
+    for (let i = bassEnd; i < midEnd; i++) midSum += freqData[i];
+    for (let i = midEnd; i < highEnd; i++) highSum += freqData[i];
+
+    state.bass  = (bassSum / bassEnd) / 255 * state.sensitivity;
+    state.mid   = (midSum  / (midEnd - bassEnd)) / 255 * state.sensitivity;
+    state.high  = (highSum / (highEnd - midEnd)) / 255 * state.sensitivity;
+    state.allFreq = (state.bass + state.mid + state.high) / 3;
+  }
+
+  // Smooth
+  const sl = 0.08, sf = 0.15;
+  state.bassSmooth  += (state.bass  - state.bassSmooth)  * sf;
+  state.midSmooth   += (state.mid   - state.midSmooth)   * sl;
+  state.highSmooth  += (state.high  - state.highSmooth)  * sl;
+}
+
+// ── THREE.JS SETUP ────────────────────────────────────
+const canvas = document.getElementById('gl-canvas');
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000005);
+scene.fog = new THREE.FogExp2(0x000010, 0.008);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(0, 0, 50);
+
+// ── POST-PROCESSING ───────────────────────────────────
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  1.2, 0.4, 0.1
+);
+composer.addPass(bloomPass);
+
+// Custom chromatic aberration + psychedelic distortion shader
+const psychShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime:    { value: 0 },
+    uBass:    { value: 0 },
+    uMid:     { value: 0 },
+    uHigh:    { value: 0 },
+    uDistort: { value: 0.003 },
+    uChroma:  { value: 0.002 },
+    uPalA:    { value: new THREE.Vector3(0, 1, 1) },
+    uPalB:    { value: new THREE.Vector3(1, 0, 0.8) },
+    uPalC:    { value: new THREE.Vector3(0.4, 0, 1) },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime, uBass, uMid, uHigh, uDistort, uChroma;
+    uniform vec3 uPalA, uPalB, uPalC;
+    varying vec2 vUv;
+
+    vec2 distort(vec2 uv, float amt) {
+      float angle = atan(uv.y - 0.5, uv.x - 0.5);
+      float r = length(uv - 0.5);
+      float wave = sin(angle * 6.0 + uTime * 2.0) * 0.01 * amt;
+      float barrel = 1.0 + r * r * 0.15 * amt;
+      return (uv - 0.5) * barrel + 0.5 + vec2(wave * cos(angle), wave * sin(angle));
+    }
+
+    void main() {
+      float d = uDistort + uBass * 0.02 + uMid * 0.005;
+      float c = uChroma + uHigh * 0.008;
+
+      vec2 uv = distort(vUv, 1.0 + uBass * 2.0);
+
+      vec4 col;
+      col.r = texture2D(tDiffuse, uv + vec2( c, 0.0)).r;
+      col.g = texture2D(tDiffuse, uv).g;
+      col.b = texture2D(tDiffuse, uv - vec2( c, 0.0)).b;
+      col.a = 1.0;
+
+      // Vignette
+      float vig = 1.0 - smoothstep(0.4, 0.9, length(vUv - 0.5) * 1.5);
+      col.rgb *= vig;
+
+      // Scanlines (subtle)
+      float scan = sin(vUv.y * 800.0) * 0.02 * uBass;
+      col.rgb += scan;
+
+      gl_FragColor = col;
+    }
+  `
+};
+const psychPass = new ShaderPass(psychShader);
+composer.addPass(psychPass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// ── SHADERS ───────────────────────────────────────────
+
+// Particle vertex shader — positions driven by audio + noise
+const particleVertShader = `
+  uniform float uTime;
+  uniform float uBass;
+  uniform float uMid;
+  uniform float uHigh;
+  uniform float uSpeed;
+  uniform vec3 uPalA;
+  uniform vec3 uPalB;
+  uniform vec3 uPalC;
+
+  attribute float aIndex;
+  attribute vec3  aRandDir;
+  attribute float aLife;
+  attribute float aOrbit;
+
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  #define PI 3.14159265
+  #define TAU 6.28318530
+
+  // Hash functions
+  float hash(float n) { return fract(sin(n) * 43758.5453); }
+  vec3  hash3(float n) { return fract(sin(vec3(n,n+1.,n+2.))*vec3(43758.,39755.,34821.)); }
+
+  // Smooth noise
+  float noise(vec3 p) {
+    vec3 i = floor(p); vec3 f = fract(p);
+    f = f*f*(3.-2.*f);
+    float n = i.x + i.y*157. + i.z*113.;
+    return mix(
+      mix(mix(hash(n),       hash(n+1.),     f.x),
+          mix(hash(n+157.),  hash(n+158.),   f.x), f.y),
+      mix(mix(hash(n+113.),  hash(n+114.),   f.x),
+          mix(hash(n+270.),  hash(n+271.),   f.x), f.y), f.z);
+  }
+
+  // Fractal noise
+  float fbm(vec3 p) {
+    float v = 0.; float a = 0.5;
+    for(int i=0;i<4;i++) { v += a*noise(p); p*=2.1; a*=0.5; }
+    return v;
+  }
+
+  // Palette
+  vec3 palette(float t) {
+    return uPalA + uPalB * cos(TAU * (uPalC * t + vec3(0., 0.33, 0.67)));
+  }
+
+  void main() {
+    float t = uTime * uSpeed;
+    float idx = aIndex;
+    float orbit = aOrbit;
+
+    // Base angle around axis — creates tunnel/spiral
+    float angle = idx * TAU / 1000.0 + t * (0.3 + aLife * 0.5);
+    float radius = 5.0 + orbit * 30.0 + sin(idx * 0.1 + t) * 2.0;
+    float depth  = mod(idx * 0.07 + t * 0.8, 120.0) - 60.0;
+
+    vec3 pos;
+
+    // THREE formations: tunnel, sphere burst, fractal scatter
+    float formCycle = mod(t * 0.05, 3.0);
+    float f1 = smoothstep(0.8, 1.0, formCycle) * (1.0 - smoothstep(1.0, 1.2, formCycle));
+
+    if (formCycle < 1.0) {
+      // TUNNEL
+      pos.x = cos(angle) * radius;
+      pos.y = sin(angle) * radius;
+      pos.z = depth;
+    } else if (formCycle < 2.0) {
+      // SPHERE BURST
+      float phi   = acos(1.0 - 2.0 * hash(idx));
+      float theta = TAU * hash(idx + 999.);
+      float r = 15.0 + 25.0 * orbit + uBass * 10.0;
+      pos.x = sin(phi) * cos(theta) * r;
+      pos.y = sin(phi) * sin(theta) * r;
+      pos.z = cos(phi) * r;
+    } else {
+      // FRACTAL SCATTER
+      vec3 base = aRandDir * 30.0;
+      float warp = fbm(base * 0.15 + t * 0.1) * 20.0;
+      pos = base + aRandDir * warp;
+    }
+
+    // Audio displacement
+    float noiseVal = fbm(pos * 0.05 + t * 0.2);
+    pos += aRandDir * noiseVal * (uMid * 8.0 + uBass * 15.0);
+
+    // Bass pulse: radial explosion
+    pos *= 1.0 + uBass * 0.5 * sin(aLife * PI);
+
+    // Breathing
+    pos += sin(pos.yzx * 0.1 + t) * uMid * 3.0;
+
+    // High-freq sparkle displacement
+    pos.xy += vec2(sin(idx * 7.3 + t * 3.0), cos(idx * 5.1 + t * 2.7)) * uHigh * 4.0;
+
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+
+    // Size: bigger for bright high-freq particles
+    float sz = 1.5 + uBass * 4.0 + uHigh * 3.0;
+    sz *= (0.5 + aLife * 0.5);
+    gl_PointSize = sz * (50.0 / -gl_Position.z);
+    gl_PointSize = clamp(gl_PointSize, 0.5, 12.0);
+
+    // Color from palette based on position + time
+    float colT = fbm(pos * 0.03 + t * 0.1) + aLife * 0.5;
+    vColor = palette(colT);
+    vColor = mix(vColor, uPalA, uBass * 0.4);
+
+    // Alpha
+    vAlpha = 0.5 + aLife * 0.5;
+    vAlpha *= (0.6 + uHigh * 0.8);
+  }
+`;
+
+const particleFragShader = `
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  void main() {
+    vec2 p = gl_PointCoord - 0.5;
+    float r = length(p);
+    if (r > 0.5) discard;
+
+    // Soft glow disk
+    float glow = exp(-r * 6.0);
+    float core = exp(-r * 20.0);
+
+    vec3 col = vColor * glow + vec3(1.0) * core * 0.6;
+    float alpha = (glow + core) * vAlpha;
+
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+// Fractal mandala / plasma background shader
+const plasmaVertShader = `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = vec4(position, 1.0); }
+`;
+
+const plasmaFragShader = `
+  uniform float uTime;
+  uniform float uBass;
+  uniform float uMid;
+  uniform float uHigh;
+  uniform vec3 uPalA;
+  uniform vec3 uPalB;
+  uniform vec3 uPalC;
+  varying vec2 vUv;
+
+  #define PI 3.14159265
+  #define TAU 6.28318530
+
+  float hash(float n) { return fract(sin(n) * 43758.5453); }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p);
+    f = f*f*(3.-2.*f);
+    float a = hash(i.x + i.y*57.0);
+    float b = hash(i.x+1. + i.y*57.0);
+    float c = hash(i.x + (i.y+1.)*57.0);
+    float d = hash(i.x+1. + (i.y+1.)*57.0);
+    return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+  }
+
+  float fbm(vec2 p) {
+    float v=0.; float a=0.5;
+    for(int i=0;i<5;i++){v+=a*noise(p);p*=2.;a*=0.5;}
+    return v;
+  }
+
+  // Rotate 2D
+  vec2 rot(vec2 p, float a) {
+    return vec2(p.x*cos(a)-p.y*sin(a), p.x*sin(a)+p.y*cos(a));
+  }
+
+  vec3 palette(float t) {
+    return uPalA + uPalB * cos(TAU*(uPalC*t + vec3(0.,0.33,0.67)));
+  }
+
+  float mandala(vec2 uv, int sym) {
+    float angle = atan(uv.y, uv.x);
+    float r = length(uv);
+    float sector = TAU / float(sym);
+    angle = mod(angle, sector);
+    if (angle > sector * 0.5) angle = sector - angle;
+    uv = vec2(cos(angle), sin(angle)) * r;
+    return uv.x;
+  }
+
+  void main() {
+    vec2 uv = vUv * 2.0 - 1.0;
+    uv.x *= 1.77; // aspect
+
+    float t = uTime * 0.3;
+
+    // Kaleidoscope base
+    float r = length(uv);
+    float ang = atan(uv.y, uv.x) + t * (0.2 + uMid * 0.3);
+    float sym = 7.0 + uBass * 3.0;
+    float sector = TAU / sym;
+    ang = mod(ang, sector);
+    if (ang > sector*0.5) ang = sector - ang;
+    vec2 kUv = vec2(cos(ang), sin(ang)) * r;
+
+    // Fractal plasma
+    float plasma1 = fbm(kUv * 3.0 + t * 0.5 + uBass * 2.0);
+    float plasma2 = fbm(kUv * 5.0 - t * 0.3 + uMid);
+    float plasma3 = fbm(rot(kUv, t) * 4.0 + uHigh * 3.0);
+
+    // Combine
+    float pattern = plasma1 * 0.5 + plasma2 * 0.3 + plasma3 * 0.2;
+    pattern = sin(pattern * TAU * 3.0 + t) * 0.5 + 0.5;
+
+    // Rings + ripples
+    float rings  = sin(r * (15.0 + uBass * 8.0) - t * 4.0) * 0.5 + 0.5;
+    float ripple = sin(r * 30.0 + uBass * 20.0 - t * 8.0) * 0.5 + 0.5;
+
+    // Energy lines
+    float lines  = sin(ang * sym * 2.0 + t * 2.0) * 0.5 + 0.5;
+
+    float final = pattern * 0.5 + rings * 0.2 + ripple * 0.1 * uBass + lines * 0.2;
+
+    // Color
+    vec3 col = palette(final + t * 0.1);
+    col *= final;
+
+    // Glow from center
+    float glow = 1.0 - smoothstep(0.0, 0.8, r);
+    col += palette(t * 0.05) * glow * 0.3 * (1.0 + uBass * 2.0);
+
+    // Bass pulse vignette inversion
+    float vign = 1.0 - smoothstep(0.3, 1.2, r);
+    col *= vign * (0.15 + uBass * 0.1);
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// Geometry (mandala rings, wires) vertex shader
+const geoVertShader = `
+  uniform float uTime;
+  uniform float uBass;
+  uniform float uMid;
+  uniform float uHigh;
+  uniform float uSpeed;
+  varying float vDist;
+  varying vec3 vPos;
+
+  float noise(vec3 p){
+    return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);
+  }
+
+  void main() {
+    float t = uTime * uSpeed;
+    vec3 p = position;
+
+    // Breathing with piano/pads
+    float breath = 1.0 + sin(t * 1.2) * 0.1 + uBass * 0.4 + uMid * 0.15;
+    p *= breath;
+
+    // Wave distortion from mids
+    p.x += sin(p.y * 0.15 + t * 1.5) * uMid * 3.0;
+    p.y += cos(p.z * 0.12 + t * 1.3) * uMid * 3.0;
+    p.z += sin(p.x * 0.1  + t * 1.7) * uBass * 5.0;
+
+    // High freq shimmer
+    p += vec3(
+      sin(p.x * 5.0 + t * 6.0),
+      cos(p.y * 5.0 + t * 5.0),
+      sin(p.z * 5.0 + t * 7.0)
+    ) * uHigh * 0.5;
+
+    vDist = length(p);
+    vPos = p;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }
+`;
+
+const geoFragShader = `
+  uniform float uTime;
+  uniform float uBass;
+  uniform vec3 uPalA;
+  uniform vec3 uPalB;
+  uniform vec3 uPalC;
+  varying float vDist;
+  varying vec3 vPos;
+
+  #define TAU 6.28318530
+
+  vec3 palette(float t) {
+    return uPalA + uPalB * cos(TAU*(uPalC*t + vec3(0.,0.33,0.67)));
+  }
+
+  void main() {
+    float t = vDist * 0.05 + uTime * 0.2;
+    vec3 col = palette(t);
+    col *= (0.8 + uBass * 0.8);
+    float alpha = 0.5 + uBass * 0.5;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+// ── BUILD SCENE ───────────────────────────────────────
+
+// Plasma background (fullscreen quad)
+const plasmaGeo = new THREE.PlaneGeometry(2, 2);
+const plasmaMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime:  { value: 0 },
+    uBass:  { value: 0 },
+    uMid:   { value: 0 },
+    uHigh:  { value: 0 },
+    uPalA:  { value: new THREE.Vector3(0,1,1) },
+    uPalB:  { value: new THREE.Vector3(1,0,0.8) },
+    uPalC:  { value: new THREE.Vector3(0.4,0,1) },
+  },
+  vertexShader: plasmaVertShader,
+  fragmentShader: plasmaFragShader,
+  depthWrite: false,
+  depthTest: false,
+});
+const plasmaMesh = new THREE.Mesh(plasmaGeo, plasmaMat);
+plasmaMesh.renderOrder = -1;
+// render behind everything using an orthographic camera trick — we'll use a separate scene
+const bgScene = new THREE.Scene();
+const bgCamera = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+bgScene.add(new THREE.Mesh(plasmaGeo, plasmaMat));
+
+// ── PARTICLES ─────────────────────────────────────────
+let particlesMesh = null;
+
+function buildParticles(count) {
+  if (particlesMesh) {
+    scene.remove(particlesMesh);
+    particlesMesh.geometry.dispose();
+    particlesMesh.material.dispose();
+  }
+
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  const indices   = new Float32Array(count);
+  const randDirs  = new Float32Array(count * 3);
+  const lives     = new Float32Array(count);
+  const orbits    = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    positions[i*3]   = (Math.random()-0.5) * 100;
+    positions[i*3+1] = (Math.random()-0.5) * 100;
+    positions[i*3+2] = (Math.random()-0.5) * 100;
+    indices[i]   = i;
+    lives[i]     = Math.random();
+    orbits[i]    = Math.random();
+    // Random direction on sphere
+    const theta = Math.random() * Math.PI * 2;
+    const phi   = Math.acos(Math.random()*2-1);
+    randDirs[i*3]   = Math.sin(phi)*Math.cos(theta);
+    randDirs[i*3+1] = Math.sin(phi)*Math.sin(theta);
+    randDirs[i*3+2] = Math.cos(phi);
+  }
+
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('aIndex',   new THREE.BufferAttribute(indices, 1));
+  geo.setAttribute('aRandDir', new THREE.BufferAttribute(randDirs, 3));
+  geo.setAttribute('aLife',    new THREE.BufferAttribute(lives, 1));
+  geo.setAttribute('aOrbit',   new THREE.BufferAttribute(orbits, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime:  { value: 0 },
+      uBass:  { value: 0 },
+      uMid:   { value: 0 },
+      uHigh:  { value: 0 },
+      uSpeed: { value: 1 },
+      uPalA:  { value: new THREE.Vector3(0,1,1) },
+      uPalB:  { value: new THREE.Vector3(1,0,0.8) },
+      uPalC:  { value: new THREE.Vector3(0.4,0,1) },
+    },
+    vertexShader:   particleVertShader,
+    fragmentShader: particleFragShader,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  particlesMesh = new THREE.Points(geo, mat);
+  scene.add(particlesMesh);
+}
+
+buildParticles(state.particleCount);
+
+// ── MANDALA RINGS ─────────────────────────────────────
+const rings = [];
+function buildRings() {
+  rings.forEach(r => { scene.remove(r); r.geometry.dispose(); r.material.dispose(); });
+  rings.length = 0;
+
+  const ringMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime:  { value: 0 },
+      uBass:  { value: 0 },
+      uMid:   { value: 0 },
+      uHigh:  { value: 0 },
+      uSpeed: { value: 1 },
+      uPalA:  { value: new THREE.Vector3(0,1,1) },
+      uPalB:  { value: new THREE.Vector3(1,0,0.8) },
+      uPalC:  { value: new THREE.Vector3(0.4,0,1) },
+    },
+    vertexShader: geoVertShader,
+    fragmentShader: geoFragShader,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    wireframe: true,
+  });
+
+  for (let i = 0; i < 6; i++) {
+    const r = 6 + i * 8;
+    const geo = new THREE.TorusGeometry(r, 0.3 + i * 0.1, 8, 80 + i * 20);
+    const mat = ringMat.clone();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = (Math.random()-0.5) * Math.PI;
+    mesh.rotation.y = (Math.random()-0.5) * Math.PI;
+    scene.add(mesh);
+    rings.push(mesh);
+  }
+
+  // Icosahedron wireframe
+  for (let i = 0; i < 3; i++) {
+    const sz = 8 + i * 12;
+    const geo = new THREE.IcosahedronGeometry(sz, 1 + i);
+    const mat = ringMat.clone();
+    const mesh = new THREE.Mesh(geo, mat);
+    scene.add(mesh);
+    rings.push(mesh);
+  }
+
+  // Octahedron
+  const ogeo = new THREE.OctahedronGeometry(15, 2);
+  const omat = ringMat.clone();
+  const omesh = new THREE.Mesh(ogeo, omat);
+  scene.add(omesh);
+  rings.push(omesh);
+}
+
+buildRings();
+
+// ── CAMERA FLOAT ──────────────────────────────────────
+let camTarget = new THREE.Vector3(0,0,50);
+let camCurrent = new THREE.Vector3(0,0,50);
+let camAngle = 0;
+
+function updateCamera(dt) {
+  camAngle += dt * state.speed * 0.05;
+  const bass = state.bassSmooth;
+  const radius = 45 + Math.sin(state.time * 0.3) * 10 + bass * 15;
+  const height  = Math.sin(state.time * 0.2) * 8 + bass * 5;
+
+  camTarget.set(
+    Math.cos(camAngle) * radius * 0.3,
+    height,
+    radius
+  );
+
+  camCurrent.lerp(camTarget, 0.02);
+  camera.position.copy(camCurrent);
+  camera.lookAt(
+    Math.sin(state.time * 0.1) * 5 * bass,
+    Math.cos(state.time * 0.15) * 3 * bass,
+    0
+  );
+}
+
+// ── PALETTE APPLY ─────────────────────────────────────
+function applyPalette(idx) {
+  const p = PALETTES[idx];
+  const a = new THREE.Vector3(...p.a);
+  const b = new THREE.Vector3(...p.b);
+  const c = new THREE.Vector3(...p.c);
+
+  const uniforms = [plasmaMat.uniforms, particlesMesh.material.uniforms, psychPass.uniforms];
+  rings.forEach(r => uniforms.push(r.material.uniforms));
+
+  uniforms.forEach(u => {
+    if (!u) return;
+    if (u.uPalA) u.uPalA.value.copy(a);
+    if (u.uPalB) u.uPalB.value.copy(b);
+    if (u.uPalC) u.uPalC.value.copy(c);
+  });
+
+  document.getElementById('palette-btn').textContent = p.name;
+}
+
+// ── RESIZE ────────────────────────────────────────────
+function onResize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloomPass.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+
+// ── RENDER LOOP ───────────────────────────────────────
+let lastTime = performance.now();
+let isRunning = false;
+
+function animate() {
+  if (!isRunning) return;
+  requestAnimationFrame(animate);
+
+  const now = performance.now();
+  const dt  = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime  = now;
+
+  state.time  += dt * state.speed;
+  state.frames++;
+
+  // FPS counter
+  if (now - state.lastFpsTime > 500) {
+    state.fps = Math.round(state.frames / ((now - state.lastFpsTime) / 1000));
+    state.frames = 0;
+    state.lastFpsTime = now;
+    updateHUD();
+  }
+
+  analyzeAudio();
+  updateCamera(dt);
+
+  const t    = state.time;
+  const bass = state.bassSmooth;
+  const mid  = state.midSmooth;
+  const high = state.highSmooth;
+
+  // Update bloom
+  bloomPass.strength  = state.bloom * (1.0 + bass * 1.5);
+  bloomPass.radius    = 0.4 + high * 0.6;
+  bloomPass.threshold = Math.max(0.0, 0.15 - bass * 0.2);
+
+  // Update plasma bg
+  plasmaMat.uniforms.uTime.value  = t;
+  plasmaMat.uniforms.uBass.value  = bass;
+  plasmaMat.uniforms.uMid.value   = mid;
+  plasmaMat.uniforms.uHigh.value  = high;
+
+  // Update particles
+  if (particlesMesh) {
+    particlesMesh.material.uniforms.uTime.value  = t;
+    particlesMesh.material.uniforms.uBass.value  = bass;
+    particlesMesh.material.uniforms.uMid.value   = mid;
+    particlesMesh.material.uniforms.uHigh.value  = high;
+    particlesMesh.material.uniforms.uSpeed.value = state.speed;
+    particlesMesh.rotation.y = t * 0.03;
+    particlesMesh.rotation.z = t * 0.015;
+  }
+
+  // Update rings
+  rings.forEach((ring, i) => {
+    ring.material.uniforms.uTime.value  = t;
+    ring.material.uniforms.uBass.value  = bass;
+    ring.material.uniforms.uMid.value   = mid;
+    ring.material.uniforms.uHigh.value  = high;
+    ring.material.uniforms.uSpeed.value = state.speed;
+
+    const speed = (0.2 + i * 0.15) * state.speed;
+    ring.rotation.x += dt * speed * 0.3 * (1 + mid);
+    ring.rotation.y += dt * speed * 0.5 * (1 + bass * 2);
+    ring.rotation.z += dt * speed * 0.2 * (1 + high);
+
+    // Pulse scale on bass
+    const sc = 1.0 + bass * 0.5 * Math.sin(t * 2 + i);
+    ring.scale.setScalar(sc);
+  });
+
+  // Psychedelic pass update
+  psychPass.uniforms.uTime.value = t;
+  psychPass.uniforms.uBass.value = bass;
+  psychPass.uniforms.uMid.value  = mid;
+  psychPass.uniforms.uHigh.value = high;
+
+  // Tone mapping exposure reacts to bass
+  renderer.toneMappingExposure = 0.8 + bass * 0.8 + high * 0.3;
+
+  // Render background scene first
+  renderer.autoClear = false;
+  renderer.clear();
+  renderer.render(bgScene, bgCamera);
+  renderer.autoClear = false;
+  composer.render();
+}
+
+function updateHUD() {
+  document.getElementById('hud-stats').innerHTML =
+    `FPS: ${state.fps}<br>` +
+    `BASS: ${(state.bassSmooth * 100).toFixed(0)}%<br>` +
+    `MID: ${(state.midSmooth * 100).toFixed(0)}%<br>` +
+    `HI: ${(state.highSmooth * 100).toFixed(0)}%`;
+}
+
+// ── START EXPERIENCE ──────────────────────────────────
+function startExperience(trackName) {
+  document.getElementById('drop-zone').classList.add('hidden');
+  document.getElementById('hud').classList.add('visible');
+  document.getElementById('controls').classList.add('visible');
+
+  if (trackName) {
+    const ti = document.getElementById('track-info');
+    document.getElementById('track-name').textContent = trackName;
+    ti.classList.add('show');
+    setTimeout(() => ti.classList.add('fade'), 3000);
+    setTimeout(() => ti.classList.remove('show','fade'), 4000);
+  }
+
+  isRunning = true;
+  lastTime = performance.now();
+  animate();
+}
+
+// ── CONTROLS WIRING ───────────────────────────────────
+function wireControl(id, valId, key, fmt) {
+  const el = document.getElementById(id);
+  const vl = document.getElementById(valId);
+  el.addEventListener('input', () => {
+    state[key] = parseFloat(el.value);
+    vl.textContent = fmt(state[key]);
+    if (key === 'particleCount') buildParticles(state.particleCount);
+    if (key === 'bloom') bloomPass.strength = state.bloom;
+  });
+}
+
+wireControl('ctrl-sensitivity', 'val-sensitivity', 'sensitivity', v => v.toFixed(1));
+wireControl('ctrl-bloom',       'val-bloom',       'bloom',       v => v.toFixed(1));
+wireControl('ctrl-speed',       'val-speed',       'speed',       v => v.toFixed(1));
+wireControl('ctrl-particles',   'val-particles',   'particleCount', v => v >= 1000 ? (v/1000).toFixed(0)+'K' : v);
+
+document.getElementById('palette-btn').addEventListener('click', () => {
+  state.palette = (state.palette + 1) % PALETTES.length;
+  applyPalette(state.palette);
+});
+
+document.getElementById('fs-btn').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  state.time = 0;
+  camera.position.set(0,0,50);
+  camAngle = 0;
+});
+
+// ── FILE DROP ─────────────────────────────────────────
+const dropArea = document.getElementById('drop-area');
+const fileInput = document.getElementById('file-input');
+
+dropArea.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const name = await loadAudioFile(file);
+    startExperience(name);
+  } catch(err) {
+    alert('Error loading audio: ' + err.message);
+  }
+});
+
+document.addEventListener('dragover', (e) => { e.preventDefault(); dropArea.classList.add('dragover'); });
+document.addEventListener('dragleave', () => dropArea.classList.remove('dragover'));
+document.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dropArea.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (!file || !file.type.startsWith('audio')) return;
+  try {
+    const name = await loadAudioFile(file);
+    startExperience(name);
+  } catch(err) {
+    alert('Error loading audio: ' + err.message);
+  }
+});
+
+// ── MIC ───────────────────────────────────────────────
+document.getElementById('mic-btn').addEventListener('click', async () => {
+  const ok = await initMicrophone();
+  if (ok) startExperience('MICROPHONE INPUT');
+});
+
+// ── DEMO MODE ─────────────────────────────────────────
+document.getElementById('demo-btn').addEventListener('click', () => {
+  state.isDemo = true;
+  startExperience('DEMO MODE');
+});
+
+// ── HIDE LOADING ──────────────────────────────────────
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loading').classList.add('hidden');
+  }, 800);
+});
+
+// ── KEYBOARD SHORTCUTS ────────────────────────────────
+window.addEventListener('keydown', (e) => {
+  switch(e.key) {
+    case 'f': case 'F':
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+      break;
+    case 'p': case 'P':
+      state.palette = (state.palette + 1) % PALETTES.length;
+      applyPalette(state.palette);
+      break;
+    case 'd': case 'D':
+      if (!isRunning) { state.isDemo = true; startExperience('DEMO MODE'); }
+      break;
+  }
+});
+
+// Auto demo after 5s of inactivity on drop screen
+setTimeout(() => {
+  if (!isRunning) {
+    state.isDemo = true;
+    startExperience('DEMO MODE');
+  }
+}, 8000);
+
+// Initial palette
+applyPalette(0);
+
+</script>
+</body>
+</html>
